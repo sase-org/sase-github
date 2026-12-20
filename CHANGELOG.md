@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.26](https://github.com/sase-org/sase-github/compare/v0.2.25...v0.2.26) (2026-12-20)
+
+
+### Features
+
+* **github:** expose optional external clone source hook ([006c810](https://github.com/sase-org/sase-github/commit/006c8101951e9e5d5b1e528a6fe2ccecb8573664))
+
 ## [0.2.25](https://github.com/sase-org/sase-github/compare/v0.2.24...v0.2.25) (2026-11-26)
 
 
