@@ -180,6 +180,57 @@ def test_workspace_metadata_advertises_external_gh_scheme() -> None:
     assert metadata.external_repo_schemes == ("gh",)
 
 
+def test_external_git_source_is_canonical_and_preserves_transport_order() -> None:
+    plugin = GitHubWorkspacePlugin()
+    with patch(
+        "sase_github.workspace_plugin.clone_git_timeout", return_value=321.0
+    ):
+        shorthand = plugin.ws_external_git_source("gh", "acme/widget")
+        explicit = plugin.ws_external_git_source("gh", "gh:acme/widget")
+
+    assert shorthand == explicit
+    assert shorthand == {
+        "canonical_name": "gh:acme/widget",
+        "host": "github.com",
+        "owner": "acme",
+        "name": "widget",
+        "transport_urls": [
+            "git@github.com:acme/widget.git",
+            "https://github.com/acme/widget.git",
+        ],
+        "timeout": 321.0,
+    }
+
+
+def test_external_git_source_supports_enterprise_and_rejects_invalid_refs() -> None:
+    plugin = GitHubWorkspacePlugin()
+    with patch(
+        "sase_github.config.get_github_hosts",
+        return_value=["github.com", "ghe.example.test"],
+    ):
+        source = plugin.ws_external_git_source(
+            "gh", "ghe.example.test/acme/widget"
+        )
+        assert plugin.ws_external_git_source("gh", "not/a/ref/extra") is None
+
+    assert source is not None
+    assert source["canonical_name"] == "gh:ghe.example.test/acme/widget"
+    assert source["transport_urls"] == [
+        "git@ghe.example.test:acme/widget.git",
+        "https://ghe.example.test/acme/widget.git",
+    ]
+
+
+def test_external_git_source_is_optional_for_older_hosts() -> None:
+    # Pluggy accepts the optional hook implementation even when an older host
+    # has not registered the corresponding hookspec.
+    from pluggy import PluginManager
+
+    manager = PluginManager("sase_workspace")
+    manager.register(GitHubWorkspacePlugin())
+    assert len(manager.get_plugins()) == 1
+
+
 def test_external_repo_hook_clones_and_reports_canonical_result(
     tmp_path: Path,
 ) -> None:

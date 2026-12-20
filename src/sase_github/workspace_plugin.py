@@ -42,7 +42,12 @@ from sase_github.workspace.onboarding import (
     probe_gh_repo,
 )
 from sase_github.workspace.refs import peek_gh_ref, resolve_gh_ref
-from sase_github.workspace.remotes import clone_gh_repo
+from sase_github.workspace.remotes import (
+    _github_https_url,
+    clone_gh_repo,
+    clone_git_timeout,
+    github_ssh_url,
+)
 from sase_github.workspace.sdd_sidecar import (
     create_sdd_remote,
     materialize_sdd_store,
@@ -57,6 +62,30 @@ class GitHubWorkspacePlugin:
     """Workspace provider plugin for GitHub-hosted projects."""
 
     # ── Hook implementations ────────────────────────────────────────
+
+    @hookimpl(optionalhook=True)
+    def ws_external_git_source(self, scheme: str, ref: str) -> dict | None:
+        """Describe GitHub clone transports without cloning a checkout.
+
+        The optional hook keeps this plugin loadable with older SASE hosts that
+        do not yet register the source hook.
+        """
+        if scheme != "gh":
+            return None
+        parsed = parse_gh_repo_ref(ref)
+        if parsed is None:
+            return None
+        return {
+            "canonical_name": f"gh:{parsed.ref}",
+            "host": parsed.host,
+            "owner": parsed.owner,
+            "name": parsed.name,
+            "transport_urls": [
+                github_ssh_url(parsed.host, parsed.owner, parsed.name),
+                _github_https_url(parsed.host, parsed.owner, parsed.name),
+            ],
+            "timeout": clone_git_timeout(),
+        }
 
     @hookimpl
     def ws_get_workflow_metadata(self) -> WorkflowMetadata | None:
